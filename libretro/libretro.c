@@ -149,6 +149,8 @@ static uint8_t brm_format[0x40] =
 uint8_t cart_size;
 
 static bool is_running = 0;
+/* the frontend was given the video memory's address since the last frame */
+static bool vram_given = false;
 static bool restart_eq = false;
 static uint8_t temp[0x10000];
 /* Output audio buffer. Sized for one full video frame at the highest
@@ -4040,6 +4042,7 @@ void *retro_get_memory_data(unsigned id)
       case RETRO_MEMORY_SYSTEM_RAM:
          return work_ram;
       case RETRO_MEMORY_VIDEO_RAM:
+         vram_given = true;
          return vram;
       case RETRO_MEMORY_ROM:
          return cart.rom;
@@ -4179,6 +4182,14 @@ void retro_run(void)
    int soundbuffer_size = 0;
 
    is_running = true;
+
+   /* The frontend may have written in the video memory, and a tile already
+    * decoded would be drawn as it was */
+   if (vram_given)
+   {
+      vram_given = false;
+      vdp_decode_tiles_again();
+   }
 
 #ifdef HAVE_OVERCLOCK
   /* update overclock delay */
